@@ -289,6 +289,14 @@ function todayISO() {
 function nowISO() {
   return new Date().toISOString();
 }
+function toLocalPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length >= 9) return "0" + digits.slice(-9);
+  return phone;
+}
+function isPlaceholder(p: Prescription) {
+  return p.loyaltyName.toLowerCase().includes("non loyal") || p.loyaltyPhone === "12345";
+}
 
 /* ==================================================================== */
 /*  Shared visual primitives                                             */
@@ -524,7 +532,7 @@ function BottomNav({ tab, setTab, queueCount, dueCount, overdueCount }: { tab: s
             <span style={{ fontSize: 11, fontWeight: 600, fontFamily: SANS }}>{label}</span>
             {!!badge && (
               <span style={{ position: "absolute", top: 6, right: "26%", background: badgeColor, color: "#12161C", fontSize: 10, fontWeight: 800, fontFamily: MONO, borderRadius: 999, minWidth: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 3px" }}>
-                {badge > 9 ? "9+" : badge}
+                {badge}
               </span>
             )}
             {active && <motion.div layoutId="nav-indicator" style={{ position: "absolute", top: 0, left: "20%", right: "20%", height: 2, background: C.go, borderRadius: 1 }} />}
@@ -656,7 +664,7 @@ function HomeScreen({
           <QuickActionButton icon={BarChart3} label="Export CSV" onClick={() => {
             const all = Object.values(store.prescriptions);
             if (!all.length) { showToast("No data to export", "error"); return; }
-            const headers = ["Insurance Approval", "Membership ID", "Name", "Phone", "Descriptions", "Net Value", "Status", "Due Date"];
+            const headers = ["ID", "Reference", "Name", "Phone", "Descriptions", "Net Value", "Status", "Due Date"];
             const rows = all.map(p => [p.insuranceApproval, p.membershipId, p.loyaltyName, p.loyaltyPhone, p.descriptions.join("; "), p.netValue.toFixed(2), p.status, p.dueDate || ""]);
             const csv = [headers.join(","), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n");
             const blob = new Blob([csv], { type: "text/csv" });
@@ -670,7 +678,7 @@ function HomeScreen({
             const w = window.open("", "_blank");
             if (!w) return;
             const all = Object.values(store.prescriptions);
-            w.document.write(`<html><head><title>RX Summary ${todayISO()}</title><style>body{font-family:monospace;padding:20px;}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f0f0f0}</style></head><body><h2>RX Tracker Summary - ${todayISO()}</h2><p>Queue: ${queue.length} | Due: ${due.length} | Scheduled: ${scheduled.length} | Closed: ${dispensed.length}</p><table><tr><th>Name</th><th>Member ID</th><th>Status</th><th>Value</th><th>Due Date</th></tr>${all.map(p => `<tr><td>${p.loyaltyName}</td><td>${p.membershipId}</td><td>${p.status}</td><td>${p.netValue.toFixed(2)}</td><td>${p.dueDate || "-"}</td></tr>`).join("")}</table></body></html>`);
+            w.document.write(`<html><head><title>RX Summary ${todayISO()}</title><style>body{font-family:monospace;padding:20px;}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f0f0f0}</style></head><body><h2>RX Tracker Summary - ${todayISO()}</h2><p>Queue: ${queue.length} | Due: ${due.length} | Scheduled: ${scheduled.length} | Closed: ${dispensed.length}</p><table><tr><th>Name</th><th>Reference</th><th>Status</th><th>Value</th><th>Due Date</th></tr>${all.map(p => `<tr><td>${p.loyaltyName}</td><td>${p.membershipId}</td><td>${p.status}</td><td>${p.netValue.toFixed(2)}</td><td>${p.dueDate || "-"}</td></tr>`).join("")}</table></body></html>`);
             w.document.close();
             w.print();
           }} />
@@ -844,13 +852,16 @@ function ScanScreen({ queue, onAction }: { queue: Prescription[]; onAction: (key
   const [dateDraft, setDateDraft] = useState("");
   const [peek, setPeek] = useState(false);
   const [barcodeFullscreen, setBarcodeFullscreen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
   const touchStart = useRef<number | null>(null);
   const lastTap = useRef(0);
   const reduced = prefersReducedMotion();
   const { showToast } = React.useContext(ToastContext);
 
   const current = queue[0];
-  useEffect(() => { setPhase("insurance"); setTear(null); setPeek(false); setBarcodeFullscreen(false); }, [current?.key]);
+  const needsInfo = current && isPlaceholder(current);
+  useEffect(() => { setPhase("insurance"); setTear(null); setPeek(false); setBarcodeFullscreen(false); setEditName(""); setEditPhone(""); }, [current?.key]);
 
   if (!current) {
     return <EmptyState icon={CheckCircle2} title="Queue is empty" subtitle="All prescriptions have been processed. Sync from Home to pull in new records." action={{ label: "Go to Home", onClick: () => {} }} />;
@@ -952,23 +963,61 @@ function ScanScreen({ queue, onAction }: { queue: Prescription[]; onAction: (key
       >
         <Ticket accent={phase === "insurance" ? C.go : C.hold}>
           {/* Patient info */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <p style={{ fontFamily: MONO, fontWeight: 800, color: C.inkPrint, margin: 0, fontSize: 15.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{current.loyaltyName}</p>
-              <p style={{ fontFamily: MONO, fontSize: 11, color: C.paperMuted, margin: "3px 0 0" }}>MEMBER {current.membershipId}</p>
+          {needsInfo ? (
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <Pill color={C.urgent}>MISSING INFO</Pill>
+                <span style={{ fontFamily: MONO, fontSize: 10, color: C.paperMuted }}>Enter patient details to continue</span>
+              </div>
+              <label style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.12em", color: C.paperMuted, fontWeight: 800, display: "block", marginBottom: 4 }}>PATIENT NAME</label>
+              <input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="e.g. Ahmed Al-Mansour"
+                style={{ width: "100%", background: "#fff", border: `1px solid ${C.paperEdge}`, borderRadius: 6, padding: "9px 10px", color: C.inkPrint, fontFamily: SANS, fontSize: 13, boxSizing: "border-box", marginBottom: 8 }}
+              />
+              <label style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.12em", color: C.paperMuted, fontWeight: 800, display: "block", marginBottom: 4 }}>PHONE NUMBER</label>
+              <input
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, ""))}
+                placeholder="e.g. 966501234567"
+                style={{ width: "100%", background: "#fff", border: `1px solid ${C.paperEdge}`, borderRadius: 6, padding: "9px 10px", color: C.inkPrint, fontFamily: MONO, fontSize: 13, boxSizing: "border-box", marginBottom: 10 }}
+              />
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                onClick={() => {
+                  if (!editName.trim()) { showToast("Please enter a name", "error"); return; }
+                  if (!editPhone.trim()) { showToast("Please enter a phone number", "error"); return; }
+                  onAction(current.key, { loyaltyName: editName.trim(), loyaltyPhone: editPhone.trim(), history: [...(current.history || []), { action: "info-updated", timestamp: nowISO(), details: `Name: ${editName.trim()}, Phone: ${editPhone.trim()}` }] });
+                  showToast("Patient info saved", "success");
+                  SFX.play("success");
+                }}
+                style={{ width: "100%", background: C.highlight, color: "#0F1A18", fontWeight: 700, border: "none", borderRadius: 8, padding: "10px 0", cursor: "pointer", fontFamily: SANS }}
+              >
+                Save & Continue
+              </motion.button>
             </div>
-            <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 800, color: C.go, flexShrink: 0 }}>SAR {current.netValue.toFixed(2)}</span>
-          </div>
+          ) : (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <p style={{ fontFamily: MONO, fontWeight: 800, color: C.inkPrint, margin: 0, fontSize: 15.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{current.loyaltyName}</p>
+                  <p style={{ fontFamily: MONO, fontSize: 11, color: C.paperMuted, margin: "3px 0 0" }}>ID {current.insuranceApproval}</p>
+                </div>
+                <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 800, color: C.go, flexShrink: 0 }}>SAR {current.netValue.toFixed(2)}</span>
+              </div>
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-            {current.descriptions.map((d, i) => (
-              <span key={i} style={{ fontSize: 10.5, background: "rgba(33,30,25,0.08)", color: C.inkPrint, borderRadius: 4, padding: "4px 7px", fontFamily: SANS }}>{d}</span>
-            ))}
-          </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                {current.descriptions.map((d, i) => (
+                  <span key={i} style={{ fontSize: 10.5, background: "rgba(33,30,25,0.08)", color: C.inkPrint, borderRadius: 4, padding: "4px 7px", fontFamily: SANS }}>{d}</span>
+                ))}
+              </div>
+            </>
+          )}
 
           {phase === "insurance" ? (
             <>
-              <CutDivider label="STEP 1 · INSURANCE APPROVAL" />
+              <CutDivider label="STEP 1 · ID" />
               <motion.button
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.99 }}
@@ -983,7 +1032,7 @@ function ScanScreen({ queue, onAction }: { queue: Prescription[]; onAction: (key
             </>
           ) : (
             <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onClick={onTap} style={{ touchAction: "none" }}>
-              <CutDivider label="STEP 2 · MEMBERSHIP ID" />
+              <CutDivider label="STEP 2 · REFERENCE" />
               <Barcode value={current.membershipId} height={barcodeFullscreen ? 140 : 84} fullscreen={barcodeFullscreen} onToggleFullscreen={() => setBarcodeFullscreen((v) => !v)} />
               <p style={{ textAlign: "center", color: C.paperMuted, fontSize: 11.5, marginTop: 10 }}>
                 Swipe ↓ approved · Swipe ↑ dispensed · Double-tap reschedule
@@ -1051,7 +1100,7 @@ function GestureHint({ icon: Icon, label, color }: { icon: any; label: string; c
 function DueScreen({ items, onAction }: { items: Prescription[]; onAction: (key: string, patch: Partial<Prescription>) => void }) {
   const today = todayISO();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "due" | "scheduled">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "due" | "scheduled">("due");
   const [sortBy, setSortBy] = useState<"date" | "value" | "name">("date");
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [detailItem, setDetailItem] = useState<Prescription | null>(null);
@@ -1203,7 +1252,7 @@ function DueScreen({ items, onAction }: { items: Prescription[]; onAction: (key:
                   <div style={{ display: "flex", gap: 8 }}>
                     {p.loyaltyPhone && (
                       <>
-                        <a href={`tel:${p.loyaltyPhone}`}
+                        <a href={`tel:${toLocalPhone(p.loyaltyPhone)}`}
                            style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, background: C.highlight, color: "#0F1A18", fontWeight: 700, borderRadius: 8, padding: "10px 0", fontSize: 13, textDecoration: "none" }}>
                           <Phone size={14} /> Call
                         </a>
@@ -1264,10 +1313,17 @@ function DueScreen({ items, onAction }: { items: Prescription[]; onAction: (key:
 /* ==================================================================== */
 function PrescriptionDetail({ p, onClose, onAction }: { p: Prescription; onClose: () => void; onAction: (key: string, patch: Partial<Prescription>) => void }) {
   const [notes, setNotes] = useState(p.notes || "");
+  const [detailName, setDetailName] = useState(p.loyaltyName);
+  const [detailPhone, setDetailPhone] = useState(p.loyaltyPhone);
+  const [detailChanged, setDetailChanged] = useState(false);
   const { showToast } = React.useContext(ToastContext);
   const today = todayISO();
   const isDue = p.status === "due";
   const overdue = isDue && p.dueDate && p.dueDate < today;
+  const needsInfo = isPlaceholder(p);
+
+  const onNameChange = (v: string) => { setDetailName(v); setDetailChanged(true); };
+  const onPhoneChange = (v: string) => { setDetailPhone(v.replace(/\D/g, "")); setDetailChanged(true); };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -1282,10 +1338,27 @@ function PrescriptionDetail({ p, onClose, onAction }: { p: Prescription; onClose
 
       {/* Info */}
       <div style={{ display: "grid", gap: 8 }}>
-        <InfoRow label="Name" value={p.loyaltyName} />
-        <InfoRow label="Member ID" value={p.membershipId} />
-        <InfoRow label="Insurance Approval" value={p.insuranceApproval} />
-        <InfoRow label="Phone" value={p.loyaltyPhone || "—"} />
+        {needsInfo ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <Pill color={C.urgent}>MISSING INFO</Pill>
+              <span style={{ fontSize: 11, color: C.textMuted }}>Enter correct patient details</span>
+            </div>
+            <div>
+              <label style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.12em", color: C.textMuted, fontWeight: 800, display: "block", marginBottom: 4 }}>NAME</label>
+              <input value={detailName} onChange={(e) => onNameChange(e.target.value)} placeholder="Patient name" style={{ width: "100%", background: C.ink, border: `1px solid ${C.panelBorder}`, borderRadius: 6, padding: "8px 10px", color: C.textPrimary, fontSize: 13, boxSizing: "border-box" }} />
+            </div>
+            <div>
+              <label style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.12em", color: C.textMuted, fontWeight: 800, display: "block", marginBottom: 4 }}>PHONE</label>
+              <input value={detailPhone} onChange={(e) => onPhoneChange(e.target.value)} placeholder="Phone number" style={{ width: "100%", background: C.ink, border: `1px solid ${C.panelBorder}`, borderRadius: 6, padding: "8px 10px", color: C.textPrimary, fontSize: 13, boxSizing: "border-box" }} />
+            </div>
+          </>
+        ) : (
+          <InfoRow label="Name" value={p.loyaltyName} />
+        )}
+        <InfoRow label="Reference" value={p.membershipId} />
+        <InfoRow label="ID" value={p.insuranceApproval} />
+        {!needsInfo && <InfoRow label="Phone" value={p.loyaltyPhone || "—"} />}
         <InfoRow label="First Seen" value={p.firstSeenDate} />
         <InfoRow label="Medicines" value={p.descriptions.join(", ")} />
       </div>
@@ -1294,12 +1367,12 @@ function PrescriptionDetail({ p, onClose, onAction }: { p: Prescription; onClose
       <div>
         <p style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.12em", color: C.textMuted, fontWeight: 800, margin: "0 0 8px" }}>BARCODES</p>
         <div style={{ background: C.paper, borderRadius: 6, padding: 8 }}>
-          <p style={{ fontFamily: MONO, fontSize: 10, color: C.paperMuted, margin: "0 0 6px" }}>INSURANCE</p>
+          <p style={{ fontFamily: MONO, fontSize: 10, color: C.paperMuted, margin: "0 0 6px" }}>ID</p>
           <Barcode value={p.insuranceApproval} height={60} />
         </div>
         <div style={{ height: 8 }} />
         <div style={{ background: C.paper, borderRadius: 6, padding: 8 }}>
-          <p style={{ fontFamily: MONO, fontSize: 10, color: C.paperMuted, margin: "0 0 6px" }}>MEMBERSHIP</p>
+          <p style={{ fontFamily: MONO, fontSize: 10, color: C.paperMuted, margin: "0 0 6px" }}>REFERENCE</p>
           <Barcode value={p.membershipId} height={60} />
         </div>
       </div>
@@ -1316,10 +1389,20 @@ function PrescriptionDetail({ p, onClose, onAction }: { p: Prescription; onClose
         />
         <motion.button
           whileTap={{ scale: 0.97 }}
-          onClick={() => { onAction(p.key, { notes }); showToast("Notes saved"); }}
-          style={{ marginTop: 8, width: "100%", background: C.go, color: "#0F1A18", border: "none", borderRadius: 8, padding: "10px 0", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+          onClick={() => {
+            const patch: Partial<Prescription> = { notes };
+            if (detailChanged) {
+              patch.loyaltyName = detailName.trim();
+              patch.loyaltyPhone = detailPhone.trim();
+              patch.history = [...(p.history || []), { action: "info-updated", timestamp: nowISO(), details: `Name: ${detailName.trim()}, Phone: ${detailPhone.trim()}` }];
+            }
+            onAction(p.key, patch);
+            showToast(detailChanged ? "Patient info & notes saved" : "Notes saved");
+            setDetailChanged(false);
+          }}
+          style={{ marginTop: 8, width: "100%", background: detailChanged ? C.highlight : C.go, color: "#0F1A18", border: "none", borderRadius: 8, padding: "10px 0", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
         >
-          <Save size={14} /> Save Notes
+          <Save size={14} /> {detailChanged ? "Save Patient Info & Notes" : "Save Notes"}
         </motion.button>
       </div>
 
