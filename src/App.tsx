@@ -63,7 +63,7 @@ export default function App() {
   const scheduled = selectScheduled(store);
   const dispensed = selectDispensed(store);
   const overdueCount = selectOverdueCount(store);
-  const vipCount = Object.values(store.prescriptions).filter(p => p.source === "vip").length;
+  const vipCount = store ? Object.values(store.prescriptions).filter(p => p.source === "vip").length : 0;
 
   if (!store) {
     return (
