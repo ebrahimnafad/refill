@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { C } from "../theme/tokens";
 import type { Prescription, AppSettings } from "../types/prescription";
-import { todayISO, toLocalPhone } from "../engine/helpers";
+import { todayISO, toLocalPhone, toInternationalPhone } from "../engine/helpers";
 import { dispatchDispensed } from "../engine/dispatch";
 import { useToast } from "../ui/toast";
 import { EmptyState } from "../ui/empty-state";
@@ -184,7 +184,7 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
                            className="flex flex-1 items-center justify-center gap-[7px] rounded-lg bg-highlight py-[10px] text-sm font-bold text-[#0F1A18] no-underline">
                           <Phone size={14} /> Call
                         </a>
-                        <a href={`https://wa.me/${p.loyaltyPhone}?text=${encodeURIComponent(waMessage(p))}`} target="_blank" rel="noreferrer"
+                        <a href={`https://wa.me/${toInternationalPhone(p.loyaltyPhone)}?text=${encodeURIComponent(waMessage(p))}`} target="_blank" rel="noreferrer"
                            className="flex flex-1 items-center justify-center gap-[7px] rounded-lg bg-go py-[10px] text-sm font-bold text-[#0F1A18] no-underline">
                           <Send size={14} /> WhatsApp
                         </a>

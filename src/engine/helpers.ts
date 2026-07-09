@@ -15,6 +15,13 @@ export function toLocalPhone(phone: string) {
   return phone;
 }
 
+export function toInternationalPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("966")) return digits;
+  const stripped = digits.replace(/^0+/, "");
+  return "966" + stripped;
+}
+
 export function appendHistory(record: { history?: HistoryEntry[] }, action: string, details?: string): HistoryEntry[] {
   return [...(record.history || []), { action, timestamp: nowISO(), details }];
 }
