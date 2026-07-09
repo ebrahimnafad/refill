@@ -7,6 +7,7 @@ export const GHOST_LIFETIME = 6000;
 export const ACTION_LABELS: Record<string, string> = {
   due: "Marked due today",
   dispensed: "Dispensed — closed",
+  notified: "Patient notified",
   scheduled: "Rescheduled",
   queue: "Returned to queue",
 };

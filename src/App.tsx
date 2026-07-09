@@ -15,7 +15,7 @@ import { ScanScreen } from "./screens/scan";
 import { DueScreen } from "./screens/due";
 import { Onboarding } from "./screens/onboarding";
 import { GHOST_LIFETIME } from "./store";
-import { selectQueueByValue, selectDue, selectScheduled, selectDispensed, selectOverdueCount } from "./store/selectors";
+import { selectQueueByValue, selectDue, selectScheduled, selectDispensed, selectNotified, selectOverdueCount } from "./store/selectors";
 import { LocalStorageAdapter } from "./store/adapters/local-storage";
 import { useKeyboardShortcuts } from "./hooks/use-keyboard-shortcuts";
 import { useSwipeTabs } from "./hooks/use-swipe-tabs";
@@ -62,6 +62,7 @@ export default function App() {
   const due = selectDue(store);
   const scheduled = selectScheduled(store);
   const dispensed = selectDispensed(store);
+  const notified = selectNotified(store);
   const overdueCount = selectOverdueCount(store);
   const vipCount = store ? Object.values(store.prescriptions).filter(p => p.source === "vip").length : 0;
 
@@ -102,7 +103,7 @@ export default function App() {
                 />
               )}
               {tab === "scan" && <ScanScreen queue={queue} onAction={handlers.setStatus} />}
-              {tab === "due" && <DueScreen items={[...due, ...scheduled, ...dispensed]} onAction={handlers.setStatus} settings={store.settings} />}
+              {tab === "due" && <DueScreen items={[...due, ...scheduled, ...dispensed, ...notified]} onAction={handlers.setStatus} settings={store.settings} />}
 
             </motion.div>
           </AnimatePresence>

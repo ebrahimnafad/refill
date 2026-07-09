@@ -37,8 +37,8 @@ export function PrescriptionDetail({ p, onClose, onAction }: { p: Prescription; 
     <div className="flex flex-col gap-4">
       {/* Status */}
       <div className="flex flex-wrap gap-2">
-        <Pill color={isDue ? (overdue ? C.urgent : C.go) : p.status === "scheduled" ? C.hold : p.status === "dispensed" ? C.stop : C.textMuted}>
-          {p.status.toUpperCase()}
+        <Pill color={isDue ? (overdue ? C.urgent : C.go) : p.status === "scheduled" ? C.hold : p.status === "dispensed" ? C.stop : p.status === "notified" ? C.highlight : C.textMuted}>
+          {p.status === "notified" && p.notifiedVia ? `NOTIFIED VIA ${p.notifiedVia.toUpperCase()}` : p.status.toUpperCase()}
         </Pill>
         {p.source === "vip" && <Pill color={C.hold}>VIP</Pill>}
         {p.dueDate && <Pill color={C.paperEdge}>{p.dueDate}</Pill>}

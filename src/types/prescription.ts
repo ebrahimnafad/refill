@@ -7,7 +7,8 @@ export interface Prescription {
   descriptions: string[];
   netValue: number;
   firstSeenDate: string;
-  status: "queue" | "due" | "scheduled" | "dispensed";
+  status: "queue" | "due" | "scheduled" | "dispensed" | "notified";
+  notifiedVia?: "message" | "call";
   source?: "vip";
   dueDate?: string;
   notes?: string;

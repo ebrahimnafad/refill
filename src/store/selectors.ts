@@ -25,6 +25,10 @@ export function selectDispensed(store: AppStore | null): Prescription[] {
   return selectByStatus(store, "dispensed");
 }
 
+export function selectNotified(store: AppStore | null): Prescription[] {
+  return selectByStatus(store, "notified");
+}
+
 export function selectOverdueCount(store: AppStore | null): number {
   const today = todayISO();
   return selectDue(store).filter((p) => p.dueDate && p.dueDate < today).length;

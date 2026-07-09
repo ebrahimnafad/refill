@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { C } from "../theme/tokens";
 import type { Prescription, AppSettings } from "../types/prescription";
-import { todayISO, toLocalPhone, toInternationalPhone } from "../engine/helpers";
+import { todayISO, toLocalPhone, toInternationalPhone, appendHistory } from "../engine/helpers";
 import { dispatchDispensed } from "../engine/dispatch";
 import { useToast } from "../ui/toast";
 import { EmptyState } from "../ui/empty-state";
@@ -152,8 +152,8 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
           {sorted.map((p) => {
             const isDue = p.status === "due";
             const overdue = isDue && p.dueDate && p.dueDate < today;
-            const pillColor = isDue ? (overdue ? C.urgent : C.go) : p.status === "dispensed" ? C.stop : C.hold;
-            const pillText = isDue ? (overdue ? "OVERDUE" : "DUE TODAY") : p.status === "dispensed" ? "DISPENSED" : `SCHEDULED ${p.dueDate}`;
+            const pillColor = isDue ? (overdue ? C.urgent : C.go) : p.status === "dispensed" ? C.stop : p.status === "notified" ? C.highlight : C.hold;
+            const pillText = isDue ? (overdue ? "OVERDUE" : "DUE TODAY") : p.status === "dispensed" ? "DISPENSED" : p.status === "notified" ? "NOTIFIED" : `SCHEDULED ${p.dueDate}`;
             return (
               <motion.div
                 key={p.key}
@@ -180,14 +180,24 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
                   <div className="flex gap-2">
                     {p.loyaltyPhone && (
                       <>
-                        <a href={`tel:${toLocalPhone(p.loyaltyPhone)}`}
-                           className="flex flex-1 items-center justify-center gap-[7px] rounded-lg bg-highlight py-[10px] text-sm font-bold text-[#0F1A18] no-underline">
+                        <motion.button
+                          whileTap={{ scale: 0.9 }}
+                          onClick={() => {
+                            onAction(p.key, { status: "notified", notifiedVia: "call", history: appendHistory(p, "notified", "via call") });
+                            window.location.href = `tel:${toLocalPhone(p.loyaltyPhone)}`;
+                          }}
+                          className="flex flex-1 cursor-pointer items-center justify-center gap-[7px] rounded-lg border-none bg-highlight py-[10px] text-sm font-bold text-[#0F1A18]">
                           <Phone size={14} /> Call
-                        </a>
-                        <a href={`https://wa.me/${toInternationalPhone(p.loyaltyPhone)}?text=${encodeURIComponent(waMessage(p))}`} target="_blank" rel="noreferrer"
-                           className="flex flex-1 items-center justify-center gap-[7px] rounded-lg bg-go py-[10px] text-sm font-bold text-[#0F1A18] no-underline">
+                        </motion.button>
+                        <motion.button
+                          whileTap={{ scale: 0.9 }}
+                          onClick={() => {
+                            onAction(p.key, { status: "notified", notifiedVia: "message", history: appendHistory(p, "notified", "via WhatsApp") });
+                            window.open(`https://wa.me/${toInternationalPhone(p.loyaltyPhone)}?text=${encodeURIComponent(waMessage(p))}`, "_blank");
+                          }}
+                          className="flex flex-1 cursor-pointer items-center justify-center gap-[7px] rounded-lg border-none bg-go py-[10px] text-sm font-bold text-[#0F1A18]">
                           <Send size={14} /> WhatsApp
-                        </a>
+                        </motion.button>
                         <motion.button
                           whileTap={{ scale: 0.9 }}
                           onClick={() => copyPhone(p.loyaltyPhone)}
