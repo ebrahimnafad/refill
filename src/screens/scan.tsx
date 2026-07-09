@@ -36,7 +36,7 @@ export function ScanScreen({ queue, onAction }: { queue: Prescription[]; onActio
 
   const current = queue[0];
   const needsInfo = current && isPlaceholder(current);
-  useEffect(() => { setPhase("insurance"); setTear(null); setPeek(false); setBarcodeFullscreen(false); setEditName(""); setEditPhone(""); }, [current?.key]); // eslint-disable-line react-hooks/set-state-in-effect
+  useEffect(() => { if (!current) return; setPhase("insurance"); setTear(null); setPeek(false); setBarcodeFullscreen(false); setEditName(current.loyaltyName || ""); setEditPhone(current.loyaltyPhone); }, [current?.key]); // eslint-disable-line react-hooks/set-state-in-effect
 
   if (!current) {
     return <EmptyState icon={CheckCircle2} title="Queue is empty" subtitle="All prescriptions have been processed. Sync from Home to pull in new records." action={{ label: "Go to Home", onClick: () => {} }} />;
