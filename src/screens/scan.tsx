@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ScanLine, CheckCircle2, ArrowDown, ArrowUp, Hand, Eye, EyeOff } from "lucide-react";
+import { ScanLine, CheckCircle2, ArrowDown, ArrowUp, Hand, Eye, EyeOff, SkipForward } from "lucide-react";
 import { C, SANS, prefersReducedMotion } from "../theme/tokens";
 import type { Prescription } from "../types/prescription";
 import { todayISO, isPlaceholder, appendHistory, formatSAR, digitsOnly } from "../engine/helpers";
@@ -29,16 +29,33 @@ export function ScanScreen({ queue, onAction }: { queue: Prescription[]; onActio
   const [barcodeFullscreen, setBarcodeFullscreen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
+  const [skippedKeys, setSkippedKeys] = useState<string[]>([]);
   const touchStart = useRef<number | null>(null);
   const lastTap = useRef(0);
   const reduced = prefersReducedMotion();
   const { showToast } = useToast();
 
-  const current = queue[0];
+  const activeQueue = queue.filter(p => !skippedKeys.includes(p.key));
+  const current = activeQueue[0];
   const needsInfo = current && isPlaceholder(current);
   useEffect(() => { if (!current) return; setPhase("insurance"); setTear(null); setPeek(false); setBarcodeFullscreen(false); setEditName(current.loyaltyName || ""); setEditPhone(current.loyaltyPhone); }, [current?.key]); // eslint-disable-line react-hooks/set-state-in-effect
 
   if (!current) {
+    if (skippedKeys.length > 0) {
+      return (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-[18px]">
+          <CheckCircle2 size={40} color={C.hold} />
+          <p className="font-mono text-base font-bold text-text-primary">All items skipped</p>
+          <p className="text-center text-[13px] text-text-muted">{skippedKeys.length} prescription{skippedKeys.length === 1 ? "" : "s"} sent to end of queue.</p>
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            onClick={() => { setSkippedKeys([]); showToast("Queue reset"); }}
+            className="cursor-pointer rounded-lg border-none bg-go px-6 py-3 font-bold text-[#0F1A18]">
+            Reset queue
+          </motion.button>
+        </div>
+      );
+    }
     return <EmptyState icon={CheckCircle2} title="Queue is empty" subtitle="All prescriptions have been processed. Sync from Home to pull in new records." action={{ label: "Go to Home", onClick: () => {} }} />;
   }
 
@@ -98,7 +115,7 @@ export function ScanScreen({ queue, onAction }: { queue: Prescription[]; onActio
       {/* Header */}
       <div className="mb-[14px] flex items-center justify-between">
         <div className="flex items-center gap-1.5 font-mono text-[12.5px] text-text-muted">
-          <ScanLine size={14} /> {queue.length} IN QUEUE
+          <ScanLine size={14} /> {skippedKeys.length > 0 ? `${activeQueue.length} / ${queue.length}` : queue.length} IN QUEUE
         </div>
         <div className="flex items-center gap-2">
            <span className="font-mono text-[11px] text-paper-muted">{formatSAR(current.netValue)}</span>
@@ -112,7 +129,7 @@ export function ScanScreen({ queue, onAction }: { queue: Prescription[]; onActio
 
       {/* Ghost stack peeking behind */}
       <div className="relative h-0">
-        {queue.length > 1 && (
+        {activeQueue.length > 1 && (
           <motion.div
             onClick={() => setPeek((v) => !v)}
             className="absolute inset-x-2 -top-1.5 flex h-10 cursor-pointer items-end justify-center rounded bg-paper-edge pb-1 opacity-[0.55]"
@@ -121,13 +138,13 @@ export function ScanScreen({ queue, onAction }: { queue: Prescription[]; onActio
             <AnimatePresence>
               {peek && (
                 <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="font-mono text-[10px] font-bold text-paper-muted">
-                  NEXT · {queue[1].loyaltyName} · {formatSAR(queue[1].netValue)}
+                  NEXT · {activeQueue[1].loyaltyName} · {formatSAR(activeQueue[1].netValue)}
                 </motion.span>
               )}
             </AnimatePresence>
           </motion.div>
         )}
-        {queue.length > 2 && <div className="absolute inset-x-[14px] -top-[10px] h-10 rotate-[2deg] rounded bg-paper-edge opacity-[0.35]" />}
+        {activeQueue.length > 2 && <div className="absolute inset-x-[14px] -top-[10px] h-10 rotate-[2deg] rounded bg-paper-edge opacity-[0.35]" />}
       </div>
 
       {/* Main ticket */}
@@ -202,10 +219,11 @@ export function ScanScreen({ queue, onAction }: { queue: Prescription[]; onActio
 
       {/* Action buttons */}
       {phase === "membership" && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mx-0 mt-4 mb-5 grid grid-cols-3 gap-2">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mx-0 mt-4 mb-5 grid grid-cols-4 gap-2">
           <ActionButton icon={ArrowDown} label="Approved" sub="Due today" color={C.go} onClick={markDue} />
           <ActionButton icon={ArrowUp} label="Dispensed" sub="Close" color={C.stop} onClick={markDispensed} />
           <ActionButton icon={Hand} label="Rejected" sub="Reschedule" color={C.hold} onClick={openReschedule} />
+          <ActionButton icon={SkipForward} label="Skip" sub="Later" color={C.textMuted} onClick={() => { SFX.play("click"); setSkippedKeys((k) => [...k, current.key]); showToast(`${current.loyaltyName} moved to end`); }} />
         </motion.div>
       )}
 
