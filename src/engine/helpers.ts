@@ -27,6 +27,6 @@ export function digitsOnly(v: string) {
   return v.replace(/\D/g, "");
 }
 
-export function isPlaceholder(p: { loyaltyName: string; loyaltyPhone: string }) {
-  return p.loyaltyName.toLowerCase().includes("non loyal") || p.loyaltyPhone === "12345";
+export function isPlaceholder(p: { loyaltyName: string; loyaltyPhone: string; source?: "vip" }) {
+  return p.loyaltyName.toLowerCase().includes("non loyal") || p.loyaltyPhone === "12345" || (p.source === "vip" && !p.loyaltyName.trim());
 }

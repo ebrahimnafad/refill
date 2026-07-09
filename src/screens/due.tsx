@@ -17,6 +17,7 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
   const today = todayISO();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "due" | "scheduled">("due");
+  const [vipFilter, setVipFilter] = useState(false);
   const [sortBy, setSortBy] = useState<"date" | "value" | "name">("date");
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [detailItem, setDetailItem] = useState<Prescription | null>(null);
@@ -40,6 +41,9 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
     }
     if (statusFilter !== "all") {
       filtered = filtered.filter((p) => p.status === statusFilter);
+    }
+    if (vipFilter) {
+      filtered = filtered.filter((p) => p.source === "vip");
     }
     filtered.sort((a, b) => {
       if (sortBy === "date") return (a.dueDate || "").localeCompare(b.dueDate || "");
@@ -104,6 +108,12 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
               {f}
             </button>
           ))}
+          <button
+            onClick={() => setVipFilter((v) => !v)}
+            className="cursor-pointer rounded-md px-2.5 py-1.5 font-mono text-[11px] font-bold" style={{ border: "none", background: vipFilter ? C.hold : C.panel, color: vipFilter ? "#241804" : C.textMuted }}
+          >
+            VIP
+          </button>
         </div>
         <div className="relative">
           <button onClick={() => setShowSortMenu((v) => !v)} className="flex cursor-pointer items-center rounded-md border border-panel-border bg-panel px-2 py-1.5 text-text-muted">
@@ -155,10 +165,13 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
                 <Ticket accent={pillColor}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setDetailItem(p)}>
-                      <p className="m-0 truncate font-mono text-[14.5px] font-extrabold text-ink-print">{p.loyaltyName}</p>
+                      <p className="m-0 truncate font-mono text-[14.5px] font-extrabold text-ink-print">{p.loyaltyName || "NON LOYALTY CUSTOMER"}</p>
                       <p className="mt-0.5 font-mono text-[10.5px] text-paper-muted">{p.membershipId} · {p.loyaltyPhone || "no phone"}</p>
                     </div>
-                    <Pill color={pillColor}>{pillText}</Pill>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      {p.source === "vip" && <Pill color={C.hold}>VIP</Pill>}
+                      <Pill color={pillColor}>{pillText}</Pill>
+                    </div>
                   </div>
 
                   <DescriptionChips items={p.descriptions} />

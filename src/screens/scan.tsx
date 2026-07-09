@@ -161,10 +161,13 @@ export function ScanScreen({ queue, onAction }: { queue: Prescription[]; onActio
             <>
               <div className="flex items-start justify-between">
                 <div className="min-w-0 flex-1">
-                  <p className="m-0 truncate font-mono text-[15.5px] font-extrabold text-ink-print">{current.loyaltyName}</p>
+                  <p className="m-0 truncate font-mono text-[15.5px] font-extrabold text-ink-print">{current.loyaltyName || "NON LOYALTY CUSTOMER"}</p>
                   <p className="mt-0.5 font-mono text-[11px] text-paper-muted">ID {current.insuranceApproval}</p>
                 </div>
-                <span className="shrink-0 font-mono text-xs font-extrabold text-go">{formatSAR(current.netValue)}</span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {current.source === "vip" && <Pill color={C.hold}>VIP</Pill>}
+                  <span className="font-mono text-xs font-extrabold text-go">{formatSAR(current.netValue)}</span>
+                </div>
               </div>
 
               <DescriptionChips items={current.descriptions} />

@@ -40,6 +40,7 @@ export function PrescriptionDetail({ p, onClose, onAction }: { p: Prescription; 
         <Pill color={isDue ? (overdue ? C.urgent : C.go) : p.status === "scheduled" ? C.hold : p.status === "dispensed" ? C.stop : C.textMuted}>
           {p.status.toUpperCase()}
         </Pill>
+        {p.source === "vip" && <Pill color={C.hold}>VIP</Pill>}
         {p.dueDate && <Pill color={C.paperEdge}>{p.dueDate}</Pill>}
         <Pill color={C.highlight}>{formatSAR(p.netValue)}</Pill>
       </div>
