@@ -51,7 +51,7 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
       return a.loyaltyName.localeCompare(b.loyaltyName);
     });
     return filtered;
-  }, [items, search, statusFilter, sortBy]);
+  }, [items, search, statusFilter, vipFilter, sortBy]);
 
   function waMessage(p: Prescription) {
     const s = settings;
