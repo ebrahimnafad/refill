@@ -102,7 +102,7 @@ export default function App() {
                 />
               )}
               {tab === "scan" && <ScanScreen queue={queue} onAction={handlers.setStatus} />}
-              {tab === "due" && <DueScreen items={[...due, ...scheduled]} onAction={handlers.setStatus} settings={store.settings} />}
+              {tab === "due" && <DueScreen items={[...due, ...scheduled, ...dispensed]} onAction={handlers.setStatus} settings={store.settings} />}
 
             </motion.div>
           </AnimatePresence>

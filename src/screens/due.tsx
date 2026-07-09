@@ -16,7 +16,7 @@ import { PrescriptionDetail } from "./prescription-detail";
 export function DueScreen({ items, onAction, settings }: { items: Prescription[]; onAction: (key: string, patch: Partial<Prescription>) => void; settings: AppSettings }) {
   const today = todayISO();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "due" | "scheduled">("due");
+  const [statusFilter, setStatusFilter] = useState<"all" | "due" | "scheduled" | "dispensed">("due");
   const [vipFilter, setVipFilter] = useState(false);
   const [sortBy, setSortBy] = useState<"date" | "value" | "name">("date");
   const [showSortMenu, setShowSortMenu] = useState(false);
@@ -70,7 +70,7 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
   }
 
   if (items.length === 0) {
-    return <EmptyState icon={ListChecks} title="No due or scheduled refills" subtitle="Refills marked as due or rescheduled will appear here." />;
+    return <EmptyState icon={ListChecks} title="No refills found" subtitle="Due, scheduled, and dispensed prescriptions will appear here." />;
   }
 
   return (
@@ -99,7 +99,7 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
       {/* Filter & Sort */}
       <div className="mb-[14px] flex items-center gap-2">
         <div className="flex flex-1 gap-1">
-          {(["all", "due", "scheduled"] as const).map((f) => (
+          {(["all", "due", "scheduled", "dispensed"] as const).map((f) => (
             <button
               key={f}
               onClick={() => setStatusFilter(f)}
@@ -152,8 +152,8 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
           {sorted.map((p) => {
             const isDue = p.status === "due";
             const overdue = isDue && p.dueDate && p.dueDate < today;
-            const pillColor = isDue ? (overdue ? C.urgent : C.go) : C.hold;
-            const pillText = isDue ? (overdue ? "OVERDUE" : "DUE TODAY") : `SCHEDULED ${p.dueDate}`;
+            const pillColor = isDue ? (overdue ? C.urgent : C.go) : p.status === "dispensed" ? C.stop : C.hold;
+            const pillText = isDue ? (overdue ? "OVERDUE" : "DUE TODAY") : p.status === "dispensed" ? "DISPENSED" : `SCHEDULED ${p.dueDate}`;
             return (
               <motion.div
                 key={p.key}
