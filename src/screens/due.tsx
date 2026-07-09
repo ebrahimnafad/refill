@@ -31,6 +31,10 @@ export function DueScreen({ items, onAction, settings }: { items: Prescription[]
         p.loyaltyName.toLowerCase().includes(q) ||
         p.membershipId.includes(q) ||
         p.insuranceApproval.includes(q) ||
+        (() => {
+          const digits = q.replace(/\D/g, "");
+          return digits && (p.loyaltyPhone.includes(digits) || p.loyaltyPhone.includes(digits.replace(/^0+/, "")));
+        })() ||
         p.descriptions.some((d) => d.toLowerCase().includes(q))
       );
     }

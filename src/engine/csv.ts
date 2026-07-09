@@ -18,7 +18,9 @@ function num(v: unknown) {
   return isNaN(n) ? 0 : n;
 }
 
-export function parseCsvToPrescriptions(csvText: string): Omit<Prescription, "status" | "dueDate" | "notes" | "history" | "createdAt">[] {
+type ParsedPrescription = Omit<Prescription, "status" | "dueDate" | "notes" | "history" | "createdAt">;
+
+export function parseCsvToPrescriptions(csvText: string): ParsedPrescription[] {
   const { data } = Papa.parse(csvText, { header: true, skipEmptyLines: true });
   const map: Record<string, RowAccum> = {};
   const order: string[] = [];
@@ -42,4 +44,26 @@ export function parseCsvToPrescriptions(csvText: string): Omit<Prescription, "st
     p.netValue += grossValue;
   }
   return order.map((k) => map[k]);
+}
+
+export function parseVipCsvToPrescriptions(csvText: string): ParsedPrescription[] {
+  const { data } = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+  const map: Record<string, RowAccum> = {};
+  const order: string[] = [];
+  for (const row of data as Record<string, string>[]) {
+    const insuranceApproval = (row["Patient National Id"] || "").toString().trim();
+    const membershipId = (row["Reference Number"] || "").toString().trim();
+    if (!insuranceApproval || !membershipId) continue;
+    if (!/^\d/.test(insuranceApproval)) continue;
+    const key = `${insuranceApproval}|${membershipId}`;
+    const description = (row["Generic name"] || "").toString().trim();
+    const loyaltyPhone = (row["Patient Contact Number"] || "").toString().replace(/\D/g, "");
+    if (!map[key]) {
+      map[key] = { key, insuranceApproval, membershipId, loyaltyName: "", loyaltyPhone, descriptions: [], netValue: 0, firstSeenDate: "" };
+      order.push(key);
+    }
+    const p = map[key];
+    if (description && !p.descriptions.includes(description)) p.descriptions.push(description);
+  }
+  return order.map((k) => ({ ...map[k], source: "vip" as const }));
 }

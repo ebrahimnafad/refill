@@ -1,12 +1,14 @@
 import { type RefObject } from "react";
 import type { Ghost, Prescription, AppStore } from "../types/prescription";
-import { parseCsvToPrescriptions } from "../engine/csv";
-import { GHOST_LIFETIME, applyMergeParsed, applySetStatus, applyUndoGhost, applyUpdateSheetUrl, applyImportJson, applyClear, exportAsJson } from "../store";
+import { parseCsvToPrescriptions, parseVipCsvToPrescriptions } from "../engine/csv";
+import { GHOST_LIFETIME, applyMergeParsed, applySetStatus, applyUndoGhost, applyUpdateSheetUrl, applyUpdateVipSheetUrl, applyImportJson, applyClear, exportAsJson } from "../store";
 
 export interface AppHandlers {
   handleSync: () => Promise<void>;
   pasteSync: (text: string) => void;
+  pasteVipSync: (text: string) => void;
   updateSheetUrl: (url: string) => void;
+  updateVipSheetUrl: (url: string) => void;
   setStatus: (key: string, patch: Partial<Prescription>) => void;
   undoGhost: (ghost: Ghost) => void;
   undoLatestGhost: () => void;
@@ -26,7 +28,7 @@ export function useAppHandlers(
   ghostTimers: RefObject<Record<string, NodeJS.Timeout>>,
 ): AppHandlers {
 
-  function mergeParsed(parsed: Pick<Prescription, "key" | "insuranceApproval" | "membershipId" | "loyaltyName" | "loyaltyPhone" | "descriptions" | "netValue" | "firstSeenDate">[]) {
+  function mergeParsed(parsed: Pick<Prescription, "key" | "insuranceApproval" | "membershipId" | "loyaltyName" | "loyaltyPhone" | "descriptions" | "netValue" | "firstSeenDate" | "source">[]) {
     if (!store) return;
     const { store: next, added, duplicates } = applyMergeParsed(store, parsed);
     persist(next);
@@ -35,21 +37,57 @@ export function useAppHandlers(
 
   async function handleSync() {
     if (!store) return;
-    if (!store.sheetUrl) { setSyncMsg("Add a Google Sheet CSV link first."); return; }
+    if (!store.sheetUrl && !store.vipSheetUrl) { setSyncMsg("Add at least one sheet CSV link first."); return; }
     setSyncing(true); setSyncMsg("");
+    let current = store;
+    let totalAdded = 0;
+    let totalDups = 0;
+    const errors: string[] = [];
     try {
-      const res = await fetch(store.sheetUrl);
-      if (!res.ok) throw new Error("Fetch failed: " + res.status);
-      const text = await res.text();
-      mergeParsed(parseCsvToPrescriptions(text));
-    } catch (e: unknown) {
-      setSyncMsg(`Sync failed: ${e instanceof Error ? e.message : "network error"}. Try "Paste CSV" instead.`);
+      if (current.sheetUrl) {
+        try {
+          const res = await fetch(current.sheetUrl);
+          if (!res.ok) throw new Error(String(res.status));
+          const text = await res.text();
+          const result = applyMergeParsed(current, parseCsvToPrescriptions(text));
+          current = result.store;
+          totalAdded += result.added;
+          totalDups += result.duplicates;
+        } catch (e: unknown) {
+          errors.push(`Main sheet: ${e instanceof Error ? e.message : "network error"}`);
+        }
+      }
+      if (current.vipSheetUrl) {
+        try {
+          const res = await fetch(current.vipSheetUrl);
+          if (!res.ok) throw new Error(String(res.status));
+          const text = await res.text();
+          const result = applyMergeParsed(current, parseVipCsvToPrescriptions(text));
+          current = result.store;
+          totalAdded += result.added;
+          totalDups += result.duplicates;
+        } catch (e: unknown) {
+          errors.push(`VIP sheet: ${e instanceof Error ? e.message : "network error"}`);
+        }
+      }
+      const parts: string[] = [];
+      if (totalAdded > 0) parts.push(`${totalAdded} new`);
+      if (totalDups > 0) parts.push(`${totalDups} duplicates skipped`);
+      if (errors.length > 0) parts.push(`${errors.length} source${errors.length === 1 ? "" : "s"} failed`);
+      const msg = parts.length > 0 ? `Synced — ${parts.join(", ")}.` : "Synced — nothing to import.";
+      persist(current);
+      setSyncMsg(errors.length > 0 && totalAdded === 0 ? errors.join("; ") : msg);
     } finally { setSyncing(false); }
   }
 
   function updateSheetUrl(url: string) {
     if (!store) return;
     persist(applyUpdateSheetUrl(store, url));
+  }
+
+  function updateVipSheetUrl(url: string) {
+    if (!store) return;
+    persist(applyUpdateVipSheetUrl(store, url));
   }
 
   function setStatus(key: string, patch: Partial<Prescription>) {
@@ -114,5 +152,9 @@ export function useAppHandlers(
     if (text.trim()) mergeParsed(parseCsvToPrescriptions(text));
   }
 
-  return { handleSync, pasteSync, updateSheetUrl, setStatus, undoGhost, undoLatestGhost, dismissGhost, exportData, importData, clearAll };
+  function pasteVipSync(text: string) {
+    if (text.trim()) mergeParsed(parseVipCsvToPrescriptions(text));
+  }
+
+  return { handleSync, pasteSync, pasteVipSync, updateSheetUrl, updateVipSheetUrl, setStatus, undoGhost, undoLatestGhost, dismissGhost, exportData, importData, clearAll };
 }

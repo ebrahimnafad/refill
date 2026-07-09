@@ -29,6 +29,7 @@ export function emptySettings(): AppSettings {
 export function emptyStore(): AppStore {
   return {
     sheetUrl: "",
+    vipSheetUrl: "",
     lastSync: null,
     prescriptions: {},
     settings: emptySettings(),
@@ -41,7 +42,7 @@ export interface MergeResult {
   duplicates: number;
 }
 
-export function applyMergeParsed(store: AppStore, parsed: Pick<Prescription, "key" | "insuranceApproval" | "membershipId" | "loyaltyName" | "loyaltyPhone" | "descriptions" | "netValue" | "firstSeenDate">[]): MergeResult {
+export function applyMergeParsed(store: AppStore, parsed: Pick<Prescription, "key" | "insuranceApproval" | "membershipId" | "loyaltyName" | "loyaltyPhone" | "descriptions" | "netValue" | "firstSeenDate" | "source">[]): MergeResult {
   const next: AppStore = { ...store, prescriptions: { ...store.prescriptions }, lastSync: nowISO() };
   let added = 0;
   let duplicates = 0;
@@ -90,6 +91,10 @@ export function applyUndoGhost(store: AppStore, ghost: Ghost): AppStore | null {
 
 export function applyUpdateSheetUrl(store: AppStore, url: string): AppStore {
   return { ...store, sheetUrl: url };
+}
+
+export function applyUpdateVipSheetUrl(store: AppStore, url: string): AppStore {
+  return { ...store, vipSheetUrl: url };
 }
 
 export function applyImportJson(raw: string): AppStore | null {

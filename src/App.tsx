@@ -63,6 +63,7 @@ export default function App() {
   const scheduled = selectScheduled(store);
   const dispensed = selectDispensed(store);
   const overdueCount = selectOverdueCount(store);
+  const vipCount = Object.values(store.prescriptions).filter(p => p.source === "vip").length;
 
   if (!store) {
     return (
@@ -92,8 +93,10 @@ export default function App() {
               {tab === "home" && (
                 <HomeScreen
                   store={store} queue={queue} due={due} scheduled={scheduled} dispensed={dispensed}
-                  syncing={syncing} syncMsg={syncMsg} onUrlChange={handlers.updateSheetUrl} onSync={handlers.handleSync}
-                  onPasteSync={handlers.pasteSync}
+                  syncing={syncing} syncMsg={syncMsg} vipCount={vipCount}
+                  onUrlChange={handlers.updateSheetUrl} onVipUrlChange={handlers.updateVipSheetUrl}
+                  onSync={handlers.handleSync}
+                  onPasteSync={handlers.pasteSync} onVipPasteSync={handlers.pasteVipSync}
                   onExport={handlers.exportData} onImportClick={() => fileInputRef.current?.click()} onClearAll={handlers.clearAll}
                   onNavigate={setTab} onSaveSettings={(s) => persist(s)}
                 />

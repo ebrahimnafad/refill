@@ -22,9 +22,12 @@ interface HomeScreenProps {
   dispensed: Prescription[];
   syncing: boolean;
   syncMsg: string;
+  vipCount: number;
   onUrlChange: (url: string) => void;
+  onVipUrlChange: (url: string) => void;
   onSync: () => void;
   onPasteSync: (text: string) => void;
+  onVipPasteSync: (text: string) => void;
   onExport: () => void;
   onImportClick: () => void;
   onClearAll: () => void;
@@ -34,12 +37,15 @@ interface HomeScreenProps {
 
 export function HomeScreen({
   store, queue, due, scheduled, dispensed, syncing, syncMsg,
-  onUrlChange, onSync, onPasteSync, onExport, onImportClick, onClearAll,
+  vipCount, onUrlChange, onVipUrlChange, onSync, onPasteSync, onVipPasteSync, onExport, onImportClick, onClearAll,
   onNavigate, onSaveSettings
 }: HomeScreenProps) {
   const [urlDraft, setUrlDraft] = useState(store.sheetUrl);
+  const [vipUrlDraft, setVipUrlDraft] = useState(store.vipSheetUrl);
   const [showPaste, setShowPaste] = useState(false);
+  const [showVipPaste, setShowVipPaste] = useState(false);
   const [pasteDraft, setPasteDraft] = useState("");
+  const [vipPasteDraft, setVipPasteDraft] = useState("");
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const { showToast } = useToast();
@@ -88,7 +94,7 @@ export function HomeScreen({
         </motion.div>
       )}
 
-      {/* Sync Ticket */}
+        {/* Sync Ticket */}
       <Ticket accent={C.go}>
         <label className="font-mono text-[10px] font-extrabold tracking-[0.12em] text-paper-muted">GOOGLE SHEET · CSV LINK</label>
         <div className="mt-1.5">
@@ -99,6 +105,23 @@ export function HomeScreen({
             placeholder="https://docs.google.com/.../pub?output=csv"
             className="box-border w-full rounded-md border border-paper-edge bg-white px-[10px] py-[9px] font-mono text-[12.5px] text-ink-print" />
         </div>
+
+        <div className="mt-3">
+          <label className="font-mono text-[10px] font-extrabold tracking-[0.12em] text-paper-muted">VIP APPROVED RXs · CSV LINK</label>
+          <div className="mt-1.5">
+            <input
+              value={vipUrlDraft}
+              onChange={(e) => setVipUrlDraft(e.target.value)}
+              onBlur={() => onVipUrlChange(vipUrlDraft)}
+              placeholder="https://docs.google.com/.../pub?output=csv"
+              className="box-border w-full rounded-md border border-paper-edge bg-white px-[10px] py-[9px] font-mono text-[12.5px] text-ink-print" />
+          </div>
+        </div>
+
+        {vipCount > 0 && (
+          <p className="mt-2 font-sans text-[11.5px] text-paper-muted">{vipCount} VIP record{vipCount === 1 ? "" : "s"} in store</p>
+        )}
+
         <motion.button
           whileTap={{ scale: 0.98 }}
           onClick={onSync}
@@ -130,6 +153,26 @@ export function HomeScreen({
             </motion.div>
           )}
         </AnimatePresence>
+
+        <button onClick={() => setShowVipPaste((s) => !s)} className="mt-[10px] w-full cursor-pointer border-none bg-none font-sans text-[11.5px] text-paper-muted underline">
+          {showVipPaste ? "Hide VIP paste option" : "VIP link blocked? Paste VIP CSV instead"}
+        </button>
+        <AnimatePresence>
+          {showVipPaste && (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+              <div className="mt-2">
+                <p className="mx-0 mt-0 mb-1.5 text-[11px] text-paper-muted">Open the VIP CSV link, select all, copy, paste raw text below.</p>
+                <textarea value={vipPasteDraft} onChange={(e) => setVipPasteDraft(e.target.value)} rows={4} placeholder="Branch,Generic name,Patient National Id,..." className="box-border w-full rounded-md border border-paper-edge bg-white px-[10px] py-2 font-mono text-[11px] text-ink-print" />
+                <motion.button
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => { onVipPasteSync(vipPasteDraft); setVipPasteDraft(""); setShowVipPaste(false); }}
+                  className="mt-2 w-full cursor-pointer rounded-md border-none bg-ink-print py-[10px] font-bold text-paper">
+                  Sync from pasted VIP CSV
+                </motion.button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </Ticket>
 
       <div className="h-[14px]" />
@@ -147,6 +190,14 @@ export function HomeScreen({
             const rows = all.map(p => [p.insuranceApproval, p.membershipId, p.loyaltyName, p.loyaltyPhone, p.descriptions.join("; "), p.netValue.toFixed(2), p.status, p.dueDate || ""]);
             downloadCsv(headers, rows, `rx-export-${todayISO()}.csv`);
             showToast("CSV exported");
+          }} />
+          <QuickActionButton icon={BarChart3} label="Export VIP CSV" onClick={() => {
+            const all = Object.values(store.prescriptions).filter(p => p.source === "vip");
+            if (!all.length) { showToast("No VIP data to export", "error"); return; }
+            const headers = ["ID", "Reference", "Name", "Phone", "Descriptions", "Net Value", "Status", "Due Date"];
+            const rows = all.map(p => [p.insuranceApproval, p.membershipId, p.loyaltyName, p.loyaltyPhone, p.descriptions.join("; "), p.netValue.toFixed(2), p.status, p.dueDate || ""]);
+            downloadCsv(headers, rows, `rx-vip-export-${todayISO()}.csv`);
+            showToast("VIP CSV exported");
           }} />
           <QuickActionButton icon={Printer} label="Print Summary" onClick={() => {
             const w = window.open("", "_blank");

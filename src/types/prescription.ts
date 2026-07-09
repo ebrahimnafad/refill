@@ -8,6 +8,7 @@ export interface Prescription {
   netValue: number;
   firstSeenDate: string;
   status: "queue" | "due" | "scheduled" | "dispensed";
+  source?: "vip";
   dueDate?: string;
   notes?: string;
   history?: HistoryEntry[];
@@ -30,6 +31,7 @@ export interface Ghost {
 
 export interface AppStore {
   sheetUrl: string;
+  vipSheetUrl: string;
   lastSync: string | null;
   prescriptions: Record<string, Prescription>;
   settings: AppSettings;
